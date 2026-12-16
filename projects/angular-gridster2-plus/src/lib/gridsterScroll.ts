@@ -92,13 +92,15 @@ export function scroll(
     // start/end follow the writing direction, so the physical edges are swapped in RTL
     const pointerStartOffset = (isRTL ? gridRect.right - clientX : clientX - gridRect.left) / scale;
     const pointerEndOffset = (isRTL ? clientX - gridRect.left : gridRect.right - clientX) / scale;
+    // in RTL scrollLeft is negative: the distance scrolled from the start is its opposite
+    const scrolledFromStart = isRTL ? -offsetLeft : offsetLeft;
 
     if (pointerEndOffset <= scrollSensitivity) {
       cancelW();
       if (!(resizeEvent && resizeEventType && !resizeEventType.east) && !scrollE) {
         startHorizontalScroll(1, onScroll, gridster, isRTL);
       }
-    } else if (offsetLeft > 0 && pointerStartOffset < scrollSensitivity) {
+    } else if (scrolledFromStart > 0 && pointerStartOffset < scrollSensitivity) {
       cancelE();
       if (!(resizeEvent && resizeEventType && !resizeEventType.west) && !scrollW) {
         startHorizontalScroll(-1, onScroll, gridster, isRTL);
@@ -193,8 +195,9 @@ function startHorizontalScroll(sign: number, onScroll: OnScroll, gridster: Grids
     const scrollAmount = sign * Math.round(scrollSpeed * delta);
     const left = isRTL ? -scrollAmount : scrollAmount;
 
-    // check if maximum scroll position is reached
-    if (scrollE && gridsterElement.scrollLeft + left > maxScrollX) {
+    // check if maximum scroll position is reached, measured from the start: scrollLeft is negative in RTL
+    const scrolled = isRTL ? -gridsterElement.scrollLeft : gridsterElement.scrollLeft;
+    if (scrollE && scrolled + scrollAmount > maxScrollX) {
       cancelHorizontalScroll();
       return;
     }

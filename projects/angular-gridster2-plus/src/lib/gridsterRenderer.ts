@@ -213,18 +213,16 @@ export class GridsterRenderer {
     return style;
   }
 
-  getLeftPosition(d: number): { left: string } | { transform: string } {
+  getLeftPosition(d: number): { left: string } | { right: string } | { transform: string } {
     const $options = this.gridster.$options();
-    const dPosition = $options.dirType === DirTypes.RTL ? -d : d;
+    const isRTL = $options.dirType === DirTypes.RTL;
     if ($options.useTransformPositioning) {
       return {
-        transform: 'translateX(' + dPosition + 'px)'
-      };
-    } else {
-      return {
-        left: this.getLeftMargin() + dPosition + 'px'
+        transform: 'translateX(' + (isRTL ? -d : d) + 'px)'
       };
     }
+    // in RTL the first column is on the right: measure from the right edge, past the right outer margin
+    return isRTL ? { right: this.getRightMargin() + d + 'px' } : { left: this.getLeftMargin() + d + 'px' };
   }
 
   getTopPosition(d: number): { top: string } | { transform: string } {
@@ -245,17 +243,21 @@ export class GridsterRenderer {
     } else {
       renderer.setStyle(el, 'top', '');
       renderer.setStyle(el, 'left', '');
+      renderer.setStyle(el, 'right', '');
     }
   }
 
   setCellPosition(renderer: Renderer2, el: Element, x: number, y: number): void {
     const $options = this.gridster.$options();
-    const xPosition = $options.dirType === DirTypes.RTL ? -x : x;
+    const isRTL = $options.dirType === DirTypes.RTL;
     if ($options.useTransformPositioning) {
-      const transform = 'translate3d(' + xPosition + 'px, ' + y + 'px, 0)';
+      const transform = 'translate3d(' + (isRTL ? -x : x) + 'px, ' + y + 'px, 0)';
       renderer.setStyle(el, 'transform', transform);
     } else {
-      renderer.setStyle(el, 'left', this.getLeftMargin() + xPosition + 'px');
+      // in RTL the first column is on the right: measure from the right edge, past the right outer margin,
+      // and clear the other side (upstream 1394e8f)
+      renderer.setStyle(el, isRTL ? 'right' : 'left', (isRTL ? this.getRightMargin() : this.getLeftMargin()) + x + 'px');
+      renderer.setStyle(el, isRTL ? 'left' : 'right', '');
       renderer.setStyle(el, 'top', this.getTopMargin() + y + 'px');
     }
   }

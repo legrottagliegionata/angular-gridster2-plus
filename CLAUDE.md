@@ -1,10 +1,10 @@
 # angular-gridster2-plus
 
-Community fork of [tiberiuzuld/angular-gridster2](https://github.com/tiberiuzuld/angular-gridster2), maintained as an independent open-source project. Upstream only bumps dependencies; this fork resumes bug fixing and development.
+Community fork of [tiberiuzuld/angular-gridster2](https://github.com/tiberiuzuld/angular-gridster2), maintained as an independent open-source project. Upstream was idle when the fork started and resumed development in December 2026 with different code for many of the same fixes: compare new upstream commits with [docs/upstream-tracking.md](docs/upstream-tracking.md) and reimplement what is missing on top of the fork instead of cherry-picking.
 
 - Published on npm as [`angular-gridster2-plus`](https://www.npmjs.com/package/angular-gridster2-plus); 22.1.0 was published by hand, later releases go through `publish.yml` on `v*` tags with npm trusted publishing
 - Demo: https://legrottagliegionata.github.io/angular-gridster2-plus, deployed by the `Deploy Demo` workflow from `master` to `gh-pages`
-- Changes land on `master` through pull requests; the `CI` workflow runs the library tests and builds the library and the demo
+- Changes land on `master` through pull requests; the `CI` workflow runs the library tests, builds the library and the demo, and runs the browser tests (`e2e` job)
 - Upstream remote: `upstream` → `https://github.com/tiberiuzuld/angular-gridster2.git`
 - Upstream PR heads are fetched as `refs/upstream-pr/<number>` (`git fetch upstream pull/<n>/head:refs/upstream-pr/<n>`)
 - Issues are enabled on the fork; upstream issues/PRs are read with `gh ... -R tiberiuzuld/angular-gridster2`
@@ -18,7 +18,8 @@ npm ci --legacy-peer-deps                 # plain `npm ci` fails: lockfile lacks
 npm run test-lib -- --watch=false         # library unit tests (vitest + jsdom, zoneless)
 npm run build-lib                         # ng-packagr build into dist/angular-gridster2-plus
 npx ng build gridster-app                 # production build of the demo (needs build-lib first), baseHref /angular-gridster2-plus/
-npm run lint                              # angular-eslint; 32 problems inherited from upstream, do not add new ones
+npm run lint                              # angular-eslint; 32 problems in the library and 3 in the demo inherited from upstream, do not add new ones
+npm run build-e2e && npm run e2e          # Playwright browser tests (e2e/) on a development build of the demo, Chromium and Firefox
 npm start                                 # demo app (src/app) on localhost:4200
 ```
 
@@ -49,7 +50,8 @@ Version numbers follow the Angular major (`22.x` for Angular 22). The first rele
 - `projects/angular-gridster2-plus/README.md` and `LICENSE` are symlinks to the root files: edit the root ones
 - `src/app/sections/*` – demo pages, one per feature. They only show examples and link to the matching wiki page (Docs button). The demo imports `angular-gridster2-plus`, mapped by the `tsconfig.json` path alias to `dist/angular-gridster2-plus` or the library sources
 - `wiki/` – source of the GitHub wiki (the user documentation). Update it in the same PR as any behaviour or option change; `wiki.yml` publishes it on merge. Internal links are `[Text](Page-Name#anchor)`
-- `.github/workflows/` – `ci.yml` (pull requests and `master`), `deploy-demo.yml` (`master`, manual), `wiki.yml` (`wiki/` changes on `master`, manual), `publish.yml` (`v*` tags)
+- `e2e/` – Playwright browser tests from upstream, driving the demo through Angular's `ng` debugging API (see `e2e/README.md`)
+- `.github/workflows/` – `ci.yml` (pull requests and `master`, with the `e2e` job), `deploy-demo.yml` (`master`, manual), `wiki.yml` (`wiki/` changes on `master`, manual), `publish.yml` (`v*` tags)
 
 ## Architecture
 
@@ -87,3 +89,4 @@ gridsterScroll.ts                 edge auto-scroll; keeps its state in MODULE-LE
 - Resize and scrollbar behaviour needs real layout. The Browser pane on macOS uses overlay scrollbars: force classic ones with `::-webkit-scrollbar { width: 15px; height: 15px }`. The `/misc` demo sets `disableWindowResize: true` (no `ResizeObserver`, no window listener): override it before testing resizes.
 - Push/swap bugs are best reproduced on real components in jsdom: drive `item.drag.dragStart()` → set `drag.left/top` → `drag.calculateItemPosition()` → `drag.dragStop()` with a `fixed` grid (`fixedColWidth`/`fixedRowHeight` 100, margin 0) and `gridster.calculateLayout()` first (see `tests/gridsterSwap.spec.ts`).
 - On GitHub Pages, deep links such as `/emptyCell` are served through `404.html`: they work in the browser but return HTTP 404.
+- Behaviour that needs real layout (RTL, scrolling, page scroll, resize observer) is covered by `e2e/`. In the cloud sandbox `playwright install` cannot download browsers: run the Chromium project with the preinstalled build, `E2E_CHROMIUM_PATH=/opt/pw-browsers/chromium-<n>/chrome-linux64/chrome npm run e2e -- --project=chromium`; Firefox only runs on CI.

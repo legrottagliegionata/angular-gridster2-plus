@@ -2,7 +2,29 @@
 
 State of the work imported from [tiberiuzuld/angular-gridster2](https://github.com/tiberiuzuld/angular-gridster2). Numbers refer to upstream issues/PRs. Upstream PRs are integrated through pull requests on this repository (the first batch in #1), one squashed commit per upstream PR, keeping the original author.
 
-Last update: 2026-09-14.
+Last update: 2026-12-16.
+
+## Upstream development of December 2026
+
+Upstream resumed development on 2026-12-14 (26 commits up to `9e92a50`, Angular 22.3, not released on npm yet: the latest upstream version is still 22.0.0). It merged the community pull requests this fork had already integrated (#989, #990, #994, #997, #1008, #1028) and #1046, and fixed many of the issues fixed here with different code, so its commits do not cherry-pick: what the fork lacked was reimplemented on top of the fork, one commit each, with the upstream specs.
+
+| Upstream commit | Change                                                                                      | Fixes      | In the fork                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `437db86`       | Angular 22.3 and the toolchain                                                              | –          | Same versions; jsdom 31 writes `translate3d(…, 0px)`                                                                                                 |
+| `fea5e2b`       | Nested pushes and swaps keep items separate (#1046)                                         | #514       | Integrated on top of #818 and #993; with `swapWhileDragging` the fork committed a swapped item on top of another one                                 |
+| `312e26f`       | Swap items of different sizes as soon as both fit                                           | #882       | Integrated                                                                                                                                           |
+| `31bf895`       | A moving item stays below the layer above: z-index `baseLayerIndex + 2 * layerIndex`        | #613       | Integrated; multi-layer grids get new z-index values                                                                                                 |
+| `2c9d0df`       | Item init callbacks get the item size                                                       | #624       | Integrated                                                                                                                                           |
+| `12bf9f3`       | Passive touch listeners; empty-cell touch drags end on touchcancel, blur, destroy           | #948, #420 | Integrated                                                                                                                                           |
+| `e7b9ca4`       | `enableBoundaryControl` limits the dragged position itself                                  | #854       | Integrated                                                                                                                                           |
+| `a4cd820`       | `keepFixedHeightInMobile` with `ignoreMarginInRow` keeps the desktop height                 | #977       | Integrated; the desktop semantics of `ignoreMarginInRow` do not change (see #987 below)                                                              |
+| `63e097b`       | `keepOrderInMobile`, off by default                                                         | #924       | Added with the fork's behaviour as default (`true`), so `false` restores the DOM order                                                               |
+| `70b4668`       | `ResizeObserver`; no relayout mid-drag or without room for cells; item limits on load       | #594, #575 | `ResizeObserver` and limits were already here (#1009, #1000); the drag and collapsed-grid guards were added                                          |
+| `7b8c030`       | Scroll of the page or of an ancestor during a drag; the item landed on takes the cells left | #735, #941 | Both added (the grid scroll, #794 and #1012 were already fixed here)                                                                                 |
+| `1394e8f`       | Scroll spacer; RTL with left/top positioning; RTL auto-scroll toward the start              | #721 …     | Spacer already here; the RTL left/top positioning and the RTL scroll toward the start were added                                                     |
+| `9e92a50`       | Playwright browser tests and a CI workflow                                                  | –          | Imported as the `e2e` job of `ci.yml`; the fixes listed for `70b4668`, `7b8c030` and `1394e8f` came from its failures. All 33 tests pass in Chromium |
+
+Already in the fork with its own code: `b75d49d`, `8dc57d9`, `56650a9`, `9be0f3f`, `d845d81`, `bfb92f9`, `5b9bf67` and the merges of #989, #990, #994, #997, #1008, #1028.
 
 ## Community pull requests
 
@@ -88,7 +110,7 @@ Bugs from [issue-triage.md](issue-triage.md) reproduced in the demo, each fixed 
 
 Checked and not a bug: #505 (the extra space comes from decimal `rows`/`y` values).
 
-Push and swap issues checked on real components and not reproduced: #752 and #779 (same case as #941), #368 (resize with an item in column 0), #281 and #363 (push API after growing an item), #543 (`fromEast` pushes west and `fromWest` east, as documented), #753 (`disablePushOnDrag` stops pushes during swaps), #558 (the top items are pushed sideways and down), #892 (swaps follow the pointer, nothing swaps without moving it). By design: #882 and #893, a swap needs both items to fit at the other one's offset.
+Push and swap issues checked on real components and not reproduced: #752 and #779 (same case as #941), #368 (resize with an item in column 0), #281 and #363 (push API after growing an item), #543 (`fromEast` pushes west and `fromWest` east, as documented), #753 (`disablePushOnDrag` stops pushes during swaps), #558 (the top items are pushed sideways and down), #892 (swaps follow the pointer, nothing swaps without moving it). #882 is fixed by upstream `312e26f` (items of different sizes swap as soon as both fit); #893 is the same request.
 
 Resize and scrollbar issues checked in the demo and not reproduced: #371 (no growth with `setGridSize` and any outer margin, fixed by #989).
 
@@ -98,7 +120,7 @@ Browser zoom and scale issues not reproduced: #817 (content hidden when zooming,
 
 Layout and options issues checked in the demo (1280×800 viewport) and not reproduced: #513 (one `emptyCellDropCallback` per drop, also on a child element; the handler stops propagation), #402 (a one-column `verticalFixed` grid has no horizontal overflow), #904 (the mobile layout scrolls since `flex-shrink: 0`, #1002), #777 (`addEmptyRowsCount` adds the rows), #606 (switching dashboards with compaction leaves the previous items untouched), #949 (the bottom outer margin after scrolling, fixed by the scroll spacer). Documented, not bugs: #525 (`gridSizeChangedCallback` follows rows and columns, not pixels), #616 (blurry text with `translate3d`, FAQ entry with `useTransformPositioning: false`).
 
-Hidden or nested container issues checked in the demo (Browser pane visible: with it hidden the page renders in fits and starts and `ResizeObserver` notifications are unreliable) and not reproduced: #590, #594, #575 and #649 — a grid laid out inside a hidden panel measures 0 and its items come out wrong, and the `ResizeObserver` of #1009 lays it out correctly as soon as the panel is shown (`check(client=1066, curWidth=0)=true` → `onResize` → `calculateLayout`, columns back from -2 to 176 px); with `disableWindowResize: true` it stays wrong until `api.resize()`, as the FAQ says. #486 is fixed by the `setGridSize` change in #11. Documented, not bugs: #624 and #598 (`curColWidth`/`curRowHeight` are still 0 in `initCallback`, which runs before the first layout, and are set in `itemInitCallback`), #557 (two grids must not share the same item objects: the grid writes the positions into them).
+Hidden or nested container issues checked in the demo (Browser pane visible: with it hidden the page renders in fits and starts and `ResizeObserver` notifications are unreliable) and not reproduced: #590, #594, #575 and #649 — a grid laid out inside a hidden panel measures 0 and its items come out wrong, and the `ResizeObserver` of #1009 lays it out correctly as soon as the panel is shown (`check(client=1066, curWidth=0)=true` → `onResize` → `calculateLayout`, columns back from -2 to 176 px); with `disableWindowResize: true` it stays wrong until `api.resize()`, as the FAQ says. #486 is fixed by the `setGridSize` change in #11. Documented, not bugs: #598 (`curColWidth`/`curRowHeight` are still 0 in `initCallback`, which runs before the first layout, and are set in `itemInitCallback`; since upstream `2c9d0df` the item init callbacks also get the item size, #624), #557 (two grids must not share the same item objects: the grid writes the positions into them).
 
 ## Upstream issues already fixed in code but still open
 

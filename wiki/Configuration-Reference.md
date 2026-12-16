@@ -160,7 +160,7 @@ See [Multi-Layer](Multi-Layer).
 
 | Option                    | Signature                                                         | Called                                                           |
 | ------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `initCallback`            | `(gridster: Gridster, api: GridsterApi) => void`                  | When the grid is initialised                                     |
+| `initCallback`            | `(gridster: Gridster, api: GridsterApi) => void`                  | When the grid is initialised, before its first layout            |
 | `destroyCallback`         | `(gridster: Gridster) => void`                                    | When the grid is destroyed                                       |
 | `gridSizeChangedCallback` | `(gridster: Gridster) => void`                                    | When the number of rows or columns changes                       |
 | `itemChangeCallback`      | `(item: GridsterItemConfig, itemComponent: GridsterItem) => void` | When an item changes `x`, `y`, `cols` or `rows`                  |

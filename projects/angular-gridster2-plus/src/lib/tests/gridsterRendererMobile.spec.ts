@@ -19,6 +19,8 @@ describe('GridsterRenderer', () => {
       $options: () => ({
         keepFixedHeightInMobile: false,
         keepFixedWidthInMobile: false,
+        keepOrderInMobile: true,
+        maxCols: 12,
         fixedColWidth: 100,
         fixedRowHeight: 100,
         margin: 10,
@@ -31,6 +33,7 @@ describe('GridsterRenderer', () => {
 
     new GridsterRenderer(gridster).updateItem(el, { x: 2, y: 3, cols: 1, rows: 1 }, renderer);
 
-    expect(renderer.setStyle).toHaveBeenCalledWith(el, 'order', 38);
+    // from 1, after other content inside gridster
+    expect(renderer.setStyle).toHaveBeenCalledWith(el, 'order', '39');
   });
 });

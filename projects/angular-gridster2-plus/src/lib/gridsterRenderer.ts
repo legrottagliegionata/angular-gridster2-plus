@@ -23,6 +23,9 @@ export class GridsterRenderer {
    */
   private lastScrollSpacerStyle: (CommonGridCachedStyle & { rtl: boolean }) | null = null;
 
+  /** the items keepOrderInMobile gave an order */
+  private orderedItems = new WeakSet<Element>();
+
   constructor(private gridster: Gridster) {}
 
   updateItem(el: Element, item: GridsterItemConfig, renderer: Renderer2): void {
@@ -45,7 +48,17 @@ export class GridsterRenderer {
         renderer.setStyle(el, 'width', '');
       }
 
-      renderer.setStyle(el, 'order', item.y * this.gridster.columns + item.x);
+      // row by row, as in the grid (upstream #924): gridster is a flex column in the mobile layout
+      if ($options.keepOrderInMobile) {
+        // from 1: other content inside gridster keeps order 0, before the items. maxCols does not change
+        // with the layout, so items rendered at different times compare; capped, as it can be unbounded
+        // and order is an integer
+        const rowStep = Math.min($options.maxCols, 10000);
+        renderer.setStyle(el, 'order', String(1 + item.y * rowStep + item.x));
+        this.orderedItems.add(el);
+      } else {
+        this.clearOrder(el, renderer);
+      }
       renderer.setStyle(el, 'margin-bottom', $options.margin + 'px');
     } else {
       const x = Math.round(this.gridster.curColWidth * item.x);
@@ -57,8 +70,15 @@ export class GridsterRenderer {
       renderer.setStyle(el, 'width', width + 'px');
       renderer.setStyle(el, 'height', height + 'px');
       // the outer margins come from the scroll spacer: browsers ignore the margins of absolutely positioned items when scrolling
-      renderer.setStyle(el, 'order', null);
+      this.clearOrder(el, renderer);
       renderer.setStyle(el, 'margin-bottom', null);
+    }
+  }
+
+  /** removes the order keepOrderInMobile gave an item, and only that: an app can set its own */
+  private clearOrder(el: Element, renderer: Renderer2): void {
+    if (this.orderedItems.delete(el)) {
+      renderer.setStyle(el, 'order', '');
     }
   }
 

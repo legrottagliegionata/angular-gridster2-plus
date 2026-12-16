@@ -6,16 +6,16 @@ Demo: [Grid Events](https://legrottagliegionata.github.io/angular-gridster2-plus
 
 Set in the options object.
 
-| Option                    | Signature                                        | Called                                                                                                                   |
-| ------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `initCallback`            | `(gridster: Gridster, api: GridsterApi) => void` | When the grid is initialised; the place to keep a reference to the [API](API)                                            |
-| `destroyCallback`         | `(gridster: Gridster) => void`                   | When the grid is destroyed                                                                                               |
-| `gridSizeChangedCallback` | `(gridster: Gridster) => void`                   | When the number of rows or columns changes (not on pixel size changes)                                                   |
-| `itemInitCallback`        | `(item, itemComponent) => void`                  | For each item, once it has a size                                                                                        |
-| `itemChangeCallback`      | `(item, itemComponent) => void`                  | When `x`, `y`, `cols` or `rows` of an item change: drag, resize, push, swap, compaction, auto-positioning, clamped sizes |
-| `itemResizeCallback`      | `(item, itemComponent) => void`                  | When the pixel width or height of an item changes, including window and container resizes                                |
-| `itemRemovedCallback`     | `(item, itemComponent) => void`                  | When an item is removed from the grid                                                                                    |
-| `itemValidateCallback`    | `(item) => boolean`                              | Before accepting a position or size; return `false` to reject it                                                         |
+| Option                    | Signature                                        | Called                                                                                                                                                                                          |
+| ------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initCallback`            | `(gridster: Gridster, api: GridsterApi) => void` | When the grid is initialised, before its first layout: options changed here apply to it, cell sizes are not known yet (see `itemInitCallback`); the place to keep a reference to the [API](API) |
+| `destroyCallback`         | `(gridster: Gridster) => void`                   | When the grid is destroyed                                                                                                                                                                      |
+| `gridSizeChangedCallback` | `(gridster: Gridster) => void`                   | When the number of rows or columns changes (not on pixel size changes)                                                                                                                          |
+| `itemInitCallback`        | `(item, itemComponent) => void`                  | For each item, once it has a size                                                                                                                                                               |
+| `itemChangeCallback`      | `(item, itemComponent) => void`                  | When `x`, `y`, `cols` or `rows` of an item change: drag, resize, push, swap, compaction, auto-positioning, clamped sizes                                                                        |
+| `itemResizeCallback`      | `(item, itemComponent) => void`                  | When the pixel width or height of an item changes, including window and container resizes                                                                                                       |
+| `itemRemovedCallback`     | `(item, itemComponent) => void`                  | When an item is removed from the grid                                                                                                                                                           |
+| `itemValidateCallback`    | `(item) => boolean`                              | Before accepting a position or size; return `false` to reject it                                                                                                                                |
 
 Interaction callbacks:
 

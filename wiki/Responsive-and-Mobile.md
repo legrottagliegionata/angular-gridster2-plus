@@ -12,9 +12,9 @@ When the new layout only makes the grid's own scrollbar appear or disappear, the
 
 When the grid is narrower than `mobileBreakpoint` (default `640` pixels), items are stacked in a single column:
 
-- the order follows the desktop layout, row by row and left to right;
+- the order follows the desktop layout, row by row and left to right, through the CSS `order` of the items; with `keepOrderInMobile: false` they keep the order of the DOM;
 - items take the full width, or `fixedColWidth` with `keepFixedWidthInMobile: true`;
-- the height keeps the proportions of the item (`rows × width / cols`), or `rows × fixedRowHeight` plus the margins with `keepFixedHeightInMobile: true`;
+- the height keeps the proportions of the item (`rows × width / cols`), or the desktop height with `keepFixedHeightInMobile: true` (`rows × fixedRowHeight` plus the margins between the rows, or `rows × fixedRowHeight - margin` with [`ignoreMarginInRow`](Grid-Types#ignoremargininrow) in the `fixed` and `verticalFixed` grids);
 - drag and resize are disabled;
 - `<gridster>` gets the `mobile` class.
 
@@ -24,6 +24,7 @@ When the grid is narrower than `mobileBreakpoint` (default `640` pixels), items 
 | `useBodyForBreakpoint`    | `false` | Compare with the width of `<body>` instead of the grid         |
 | `keepFixedHeightInMobile` | `false` | Use `fixedRowHeight` for the heights                           |
 | `keepFixedWidthInMobile`  | `false` | Use `fixedColWidth` for the widths                             |
+| `keepOrderInMobile`       | `true`  | Stack the items in grid order instead of DOM order             |
 
 ## Different layouts per screen size
 

@@ -71,7 +71,21 @@ export class Gridster implements OnInit, OnDestroy {
   gridColumns = [];
   gridRows = [];
   windowResize: (() => void) | null;
-  dragInProgress = false;
+  /** an item is being dragged or resized */
+  get dragInProgress(): boolean {
+    return this._dragInProgress;
+  }
+  set dragInProgress(value: boolean) {
+    this._dragInProgress = value;
+    if (!value && this.resizePending) {
+      // the size changed during the drag or resize: check it now that it has ended
+      this.resizePending = false;
+      this.resize$.next();
+    }
+  }
+  private _dragInProgress = false;
+  /** a size check arrived while an item was dragged or resized */
+  private resizePending = false;
   emptyCell: GridsterEmptyCell = new GridsterEmptyCell(this);
   compact: GridsterCompact = new GridsterCompact(this);
   gridRenderer: GridsterRenderer = new GridsterRenderer(this);
@@ -155,6 +169,17 @@ export class Gridster implements OnInit, OnDestroy {
   }
 
   private resize(): void {
+    if (this.dragInProgress) {
+      // a new cell size in the middle of a drag or resize would move the item away from the pointer:
+      // the check runs again once it has ended (upstream 70b4668)
+      this.resizePending = true;
+      return;
+    }
+    // a hidden grid, or one that collapsed while its rows are sized from its height, has nothing to lay
+    // out; it is laid out again when it gets its size back
+    if (!this.hasRoomForCells()) {
+      return;
+    }
     let height: number;
     let width: number;
     const $options = this.$options();
@@ -169,6 +194,23 @@ export class Gridster implements OnInit, OnDestroy {
     if ((width !== this.curWidth || height !== this.curHeight) && this.checkIfToResize()) {
       this.onResize();
     }
+  }
+
+  /**
+   * Whether there is space for cells inside the padding. A collapsed container still leaves the grid as
+   * high as its own padding, so the size of the element alone does not tell.
+   */
+  private hasRoomForCells(): boolean {
+    // server rendering has no computed styles: no padding to take off there
+    const view = this.el.ownerDocument?.defaultView;
+    const style = view && typeof view.getComputedStyle === 'function' ? view.getComputedStyle(this.el) : null;
+    const px = (value: string | undefined): number => parseFloat(value ?? '') || 0;
+    const width = this.el.clientWidth - px(style?.paddingLeft) - px(style?.paddingRight);
+    const height = this.el.clientHeight - px(style?.paddingTop) - px(style?.paddingBottom);
+    const type = this.$options().gridType;
+    // only these grid types calculate the row height from the height of the grid
+    const rowsFollowHeight = type === GridType.Fit || type === GridType.ScrollHorizontal || type === GridType.HorizontalFixed;
+    return width > 0 && (height > 0 || !rowsFollowHeight);
   }
 
   // the host can change size without a window resize (collapsible panels, split views)

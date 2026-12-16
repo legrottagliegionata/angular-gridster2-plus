@@ -60,13 +60,14 @@ Items can override these limits. See [Items](Items).
 
 ## Mobile and resize
 
-| Option                    | Type      | Default | Description                                                               |
-| ------------------------- | --------- | ------- | ------------------------------------------------------------------------- |
-| `mobileBreakpoint`        | `number`  | `640`   | Below this width (in pixels) items are stacked in a single column         |
-| `useBodyForBreakpoint`    | `boolean` | `false` | Compare the breakpoint with the `<body>` width instead of the grid width  |
-| `keepFixedHeightInMobile` | `boolean` | `false` | Keep `fixedRowHeight`-based heights in the mobile layout                  |
-| `keepFixedWidthInMobile`  | `boolean` | `false` | Keep `fixedColWidth` as width in the mobile layout                        |
-| `disableWindowResize`     | `boolean` | `false` | Stop recalculating the layout when the window or the container is resized |
+| Option                    | Type      | Default | Description                                                                   |
+| ------------------------- | --------- | ------- | ----------------------------------------------------------------------------- |
+| `mobileBreakpoint`        | `number`  | `640`   | Below this width (in pixels) items are stacked in a single column             |
+| `useBodyForBreakpoint`    | `boolean` | `false` | Compare the breakpoint with the `<body>` width instead of the grid width      |
+| `keepFixedHeightInMobile` | `boolean` | `false` | Keep `fixedRowHeight`-based heights in the mobile layout                      |
+| `keepFixedWidthInMobile`  | `boolean` | `false` | Keep `fixedColWidth` as width in the mobile layout                            |
+| `keepOrderInMobile`       | `boolean` | `true`  | Stack the mobile items row by row as in the grid; `false` keeps the DOM order |
+| `disableWindowResize`     | `boolean` | `false` | Stop recalculating the layout when the window or the container is resized     |
 
 See [Responsive and Mobile](Responsive-and-Mobile).
 
@@ -147,12 +148,12 @@ See [Empty Cells](Empty-Cells).
 
 ## Layers
 
-| Option              | Type      | Default | Description                                 |
-| ------------------- | --------- | ------- | ------------------------------------------- |
-| `allowMultiLayer`   | `boolean` | `false` | Items on different layers can overlap       |
-| `defaultLayerIndex` | `number`  | `0`     | Layer of items without `layerIndex`         |
-| `maxLayerIndex`     | `number`  | `2`     | Highest layer                               |
-| `baseLayerIndex`    | `number`  | `1`     | Added to the layer to compute the `z-index` |
+| Option              | Type      | Default | Description                                                   |
+| ------------------- | --------- | ------- | ------------------------------------------------------------- |
+| `allowMultiLayer`   | `boolean` | `false` | Items on different layers can overlap                         |
+| `defaultLayerIndex` | `number`  | `0`     | Layer of items without `layerIndex`                           |
+| `maxLayerIndex`     | `number`  | `2`     | Highest layer                                                 |
+| `baseLayerIndex`    | `number`  | `1`     | `z-index` of the lowest layer, see [Multi-Layer](Multi-Layer) |
 
 See [Multi-Layer](Multi-Layer).
 
@@ -160,7 +161,7 @@ See [Multi-Layer](Multi-Layer).
 
 | Option                    | Signature                                                         | Called                                                           |
 | ------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `initCallback`            | `(gridster: Gridster, api: GridsterApi) => void`                  | When the grid is initialised                                     |
+| `initCallback`            | `(gridster: Gridster, api: GridsterApi) => void`                  | When the grid is initialised, before its first layout            |
 | `destroyCallback`         | `(gridster: Gridster) => void`                                    | When the grid is destroyed                                       |
 | `gridSizeChangedCallback` | `(gridster: Gridster) => void`                                    | When the number of rows or columns changes                       |
 | `itemChangeCallback`      | `(item: GridsterItemConfig, itemComponent: GridsterItem) => void` | When an item changes `x`, `y`, `cols` or `rows`                  |

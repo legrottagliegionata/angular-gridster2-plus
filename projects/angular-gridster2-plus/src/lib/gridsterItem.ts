@@ -99,7 +99,9 @@ export class GridsterItem implements OnInit, OnDestroy {
 
   zIndex = computed(() => {
     this.layerIndexVersion();
-    const base = this.getLayerIndex() + this.gridster.$options().baseLayerIndex;
+    // every layer takes two z-index steps: one for its items at rest and one for the item being moved,
+    // so a moving item is above the rest of its own layer and still below the layer above it (upstream #613)
+    const base = this.getLayerIndex() * 2 + this.gridster.$options().baseLayerIndex;
     return this.isMoving() || this.isResizing() ? base + 1 : base;
   });
 
@@ -144,6 +146,10 @@ export class GridsterItem implements OnInit, OnDestroy {
     this.left = left;
 
     const item = this.item();
+    // the size is stored before the init callbacks run, so they can read it
+    const sizeChanged = width !== this.width || height !== this.height;
+    this.width = width;
+    this.height = height;
     if (!this.init && width > 0 && height > 0) {
       this.init = true;
       if (item.initCallback) {
@@ -161,9 +167,7 @@ export class GridsterItem implements OnInit, OnDestroy {
         });
       }
     }
-    if (width !== this.width || height !== this.height) {
-      this.width = width;
-      this.height = height;
+    if (sizeChanged) {
       if (options.itemResizeCallback) {
         options.itemResizeCallback(item, this);
       }

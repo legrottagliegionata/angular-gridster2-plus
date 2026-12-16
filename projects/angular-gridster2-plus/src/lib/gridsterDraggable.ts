@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, NgZone } from '@angular/core';
 
 import { Gridster } from './gridster';
-import { DirTypes } from './gridsterConfig';
+import { DirTypes, GridType } from './gridsterConfig';
 import { GridsterItem } from './gridsterItem';
 import { GridsterPush } from './gridsterPush';
 import { cancelScroll, scroll } from './gridsterScroll';
@@ -99,8 +99,10 @@ export class GridsterDraggable {
 
     this.zone.runOutsideAngular(() => {
       this.mousemove = this.gridsterItem.renderer.listen('document', 'mousemove', this.dragMove);
-      this.touchmove = this.gridster.renderer.listen(this.gridster.el, 'touchmove', this.dragMove);
-      this.gridScroll = this.gridster.renderer.listen(this.gridster.el, 'scroll', this.gridScrolled);
+      // not passive: the move cancels the scroll the touch would start
+      this.touchmove = this.gridster.renderer.listen(this.gridster.el, 'touchmove', this.dragMove, { passive: false });
+      // scroll events do not bubble: captured, to also follow a scroll of the page or of an ancestor (upstream #735)
+      this.gridScroll = GridsterUtils.listenToScroll(this.gridster.el, this.gridScrolled);
     });
     this.mouseup = this.gridsterItem.renderer.listen('document', 'mouseup', this.dragStop);
     this.mouseleave = this.gridsterItem.renderer.listen('document', 'mouseleave', this.dragStop);
@@ -108,8 +110,9 @@ export class GridsterDraggable {
     this.cancelOnBlur = this.gridsterItem.renderer.listen('window', 'blur', this.dragStop);
     this.touchend = this.gridsterItem.renderer.listen('document', 'touchend', this.dragStop);
     this.touchcancel = this.gridsterItem.renderer.listen('document', 'touchcancel', this.dragStop);
-    // a native drag (dragging selected text) swallows the mouseup: stop here or the item keeps following the pointer (upstream #421)
-    this.nativeDragStart = this.gridsterItem.renderer.listen(this.gridsterItem.el, 'dragstart', this.dragStop);
+    // the browser would start dragging selected text or an image and stop sending mouse events, so the
+    // item would keep following the pointer: prevent its own drag while the item is dragged (upstream #421)
+    this.nativeDragStart = this.gridsterItem.renderer.listen('document', 'dragstart', (event: Event) => event.preventDefault());
     this.gridsterItem.renderer.addClass(this.gridsterItem.el, 'gridster-item-moving');
     this.gridsterItem.isMoving.set(true);
     this.margin = $options.margin;
@@ -128,7 +131,7 @@ export class GridsterDraggable {
     this.diffTop = e.clientY + this.offsetTop - this.margin - this.top;
     this.gridster.movingItem = this.gridsterItem.$item();
     this.gridster.previewStyle(true);
-    this.push = new GridsterPush(this.gridsterItem);
+    this.push = new GridsterPush(this.gridsterItem, true);
     this.swap = new GridsterSwap(this.gridsterItem);
     this.gridster.dragInProgress = true;
     this.gridster.updateGrid();
@@ -147,56 +150,7 @@ export class GridsterDraggable {
     GridsterUtils.checkTouchEvent(e);
 
     // get the directions of the mouse event
-    let directions = this.getDirections(e);
-
-    const $options = this.gridster.$options();
-    if ($options.enableBoundaryControl) {
-      // prevent moving up at the top of gridster
-      if (
-        directions.includes(Direction.UP) &&
-        this.gridsterItem.el.getBoundingClientRect().top < this.gridster.el.getBoundingClientRect().top + (this.outerMarginTop ?? this.margin)
-      ) {
-        directions = directions.filter(direction => direction != Direction.UP);
-        e = new MouseEvent(e.type, {
-          clientX: e.clientX,
-          clientY: this.lastMouse.clientY
-        });
-      }
-      // prevent moving left at the leftmost column of gridster
-      if (
-        directions.includes(Direction.LEFT) &&
-        this.gridsterItem.el.getBoundingClientRect().left < this.gridster.el.getBoundingClientRect().left + (this.outerMarginLeft ?? this.margin)
-      ) {
-        directions = directions.filter(direction => direction != Direction.LEFT);
-        e = new MouseEvent(e.type, {
-          clientX: this.lastMouse.clientX,
-          clientY: e.clientY
-        });
-      }
-      // prevent moving right at the rightmost column of gridster
-      if (
-        directions.includes(Direction.RIGHT) &&
-        this.gridsterItem.el.getBoundingClientRect().right > this.gridster.el.getBoundingClientRect().right - (this.outerMarginRight ?? this.margin)
-      ) {
-        directions = directions.filter(direction => direction != Direction.RIGHT);
-        e = new MouseEvent(e.type, {
-          clientX: this.lastMouse.clientX,
-          clientY: e.clientY
-        });
-      }
-      // prevent moving down at the bottom of gridster
-      if (
-        directions.includes(Direction.DOWN) &&
-        this.gridsterItem.el.getBoundingClientRect().bottom >
-          this.gridster.el.getBoundingClientRect().bottom - (this.outerMarginBottom ?? this.margin)
-      ) {
-        directions = directions.filter(direction => direction != Direction.DOWN);
-        e = new MouseEvent(e.type, {
-          clientX: e.clientX,
-          clientY: this.lastMouse.clientY
-        });
-      }
-    }
+    const directions = this.getDirections(e);
 
     // do not change item location when there is no direction to go
     if (directions.length) {
@@ -219,10 +173,9 @@ export class GridsterDraggable {
 
   // RTL positions grow to the left, where scrollLeft goes negative: the horizontal scroll is mirrored like the pointer
   private updateScrollOffsets(): void {
-    const el = this.gridster.el;
-    const scrollLeft = this.gridster.$options().dirType === DirTypes.RTL ? -el.scrollLeft : el.scrollLeft;
-    this.offsetLeft = scrollLeft - el.offsetLeft;
-    this.offsetTop = el.scrollTop - el.offsetTop;
+    const offsets = GridsterUtils.pointerOffsets(this.gridster);
+    this.offsetLeft = offsets.left;
+    this.offsetTop = offsets.top;
   }
 
   calculateItemPositionFromMousePosition = (e: Pick<MouseEvent, 'clientX' | 'clientY'>): void => {
@@ -235,6 +188,9 @@ export class GridsterDraggable {
     const clientY = this.originalClientY + (e.clientY - this.originalClientY) / scale;
     this.left = clientX + this.offsetLeft - this.diffLeft;
     this.top = clientY + this.offsetTop - this.diffTop;
+    if ($options.enableBoundaryControl) {
+      this.keepInsideGrid();
+    }
     this.calculateItemPosition();
     this.lastMouse.clientX = e.clientX;
     this.lastMouse.clientY = e.clientY;
@@ -395,7 +351,7 @@ export class GridsterDraggable {
         direction = this.push.fromSouth;
       }
       const $options = this.gridster.$options();
-      this.push.pushItems(direction, $options.disablePushOnDrag);
+      this.push.pushItems(direction, $options.disablePushOnDrag, lastPosition);
       this.swap.swapItems();
       this.collision = this.gridster.checkCollision($item);
       if (this.collision) {
@@ -425,7 +381,8 @@ export class GridsterDraggable {
     if (!this.enabled && enableDrag) {
       this.enabled = !this.enabled;
       this.mousedown = this.gridsterItem.renderer.listen(this.gridsterItem.el, 'mousedown', this.dragStartDelay);
-      this.touchstart = this.gridsterItem.renderer.listen(this.gridsterItem.el, 'touchstart', this.dragStartDelay);
+      // not passive: a drag without delayStart starts on the touch and cancels the scroll it would start
+      this.touchstart = this.gridsterItem.renderer.listen(this.gridsterItem.el, 'touchstart', this.dragStartDelay, { passive: false });
     } else if (this.enabled && !enableDrag) {
       this.enabled = !this.enabled;
       this.mousedown();
@@ -455,9 +412,12 @@ export class GridsterDraggable {
     const cancelMouse = this.gridsterItem.renderer.listen('document', 'mouseup', cancelDrag);
     const cancelMouseLeave = this.gridsterItem.renderer.listen('document', 'mouseleave', cancelDrag);
     const cancelOnBlur = this.gridsterItem.renderer.listen('window', 'blur', cancelDrag);
-    const cancelTouchMove = this.gridsterItem.renderer.listen('document', 'touchmove', cancelMove);
+    const cancelTouchMove = this.gridsterItem.renderer.listen('document', 'touchmove', cancelMove, { passive: true });
     const cancelTouchEnd = this.gridsterItem.renderer.listen('document', 'touchend', cancelDrag);
     const cancelTouchCancel = this.gridsterItem.renderer.listen('document', 'touchcancel', cancelDrag);
+    // pressing on selected text or an image starts a browser drag, after which no mouseup is sent:
+    // an item drag started then could never be dropped (upstream #421)
+    const cancelNativeDrag = this.gridsterItem.renderer.listen('document', 'dragstart', cancelDrag);
 
     function cancelMove(eventMove: MouseEvent): void {
       GridsterUtils.checkTouchEvent(eventMove);
@@ -474,6 +434,7 @@ export class GridsterDraggable {
       cancelTouchMove();
       cancelTouchEnd();
       cancelTouchCancel();
+      cancelNativeDrag();
     }
   };
 
@@ -500,6 +461,40 @@ export class GridsterDraggable {
       directions.push(Direction.LEFT);
     }
     return directions;
+  }
+
+  /**
+   * Limits the dragged position to the grid (upstream #854). The limit is applied to the position itself, in the
+   * grid's own coordinates, so one fast move cannot carry the item over the edge. On an axis where the drag
+   * auto-scrolls the grid, the limit is the last possible row or column, so the item can still reach the visible
+   * edge, scroll and extend the grid. On any other axis it is the part of the grid that is visible. Neither depends
+   * on where the dragged item is, so the limit does not move with it.
+   */
+  private keepInsideGrid(): void {
+    const $options = this.gridster.$options();
+    const el = this.gridster.el;
+    const type = $options.gridType;
+    const outer = (value: number | null): number => ($options.outerMargin ? (value ?? this.margin) : 0);
+    // a grid that sets its own size grows with its content and never scrolls
+    const autoScrollsX =
+      !$options.setGridSize &&
+      !$options.disableScrollHorizontal &&
+      (type === GridType.Fixed || type === GridType.ScrollHorizontal || type === GridType.HorizontalFixed);
+    const autoScrollsY =
+      !$options.setGridSize &&
+      !$options.disableScrollVertical &&
+      (type === GridType.Fixed || type === GridType.ScrollVertical || type === GridType.VerticalFixed);
+    // scrollLeft is negative in a right-to-left grid, where left is measured from the right edge
+    const minLeft = autoScrollsX ? 0 : Math.abs(el.scrollLeft);
+    const minTop = autoScrollsY ? 0 : el.scrollTop;
+    const limitX = autoScrollsX
+      ? $options.maxCols * this.gridster.curColWidth - this.margin
+      : minLeft + el.clientWidth - outer(this.outerMarginLeft) - outer(this.outerMarginRight);
+    const limitY = autoScrollsY
+      ? $options.maxRows * this.gridster.curRowHeight - this.margin
+      : minTop + el.clientHeight - outer(this.outerMarginTop) - outer(this.outerMarginBottom);
+    this.left = Math.max(minLeft, Math.min(this.left, limitX - this.width));
+    this.top = Math.max(minTop, Math.min(this.top, limitY - this.height));
   }
 
   private resetLastMouse(e?: MouseEvent): void {

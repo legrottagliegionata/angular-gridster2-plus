@@ -46,8 +46,11 @@ export class GridsterResizable {
   mouseleave: (() => void) | null;
   cancelOnBlur: (() => void) | null;
   touchmove: (() => void) | null;
+  /** touches on the resize handles: a template binding cannot say whether the listener is passive */
+  private handleTouchStart: (() => void) | null = null;
   touchend: (() => void) | null;
   touchcancel: (() => void) | null;
+  nativeDrag: (() => void) | null;
   gridScroll: (() => void) | null;
   push: GridsterPush;
   pushResize: GridsterPushResize;
@@ -89,6 +92,8 @@ export class GridsterResizable {
     }
     this.removeDragListeners();
     this.gridster?.previewStyle();
+    this.handleTouchStart?.();
+    this.handleTouchStart = null;
     this.gridster = this.gridsterItem = null!;
   }
 
@@ -106,14 +111,18 @@ export class GridsterResizable {
 
     this.zone.runOutsideAngular(() => {
       this.mousemove = this.gridsterItem.renderer.listen('document', 'mousemove', this.dragMove);
-      this.touchmove = this.gridster.renderer.listen(this.gridster.el, 'touchmove', this.dragMove);
-      this.gridScroll = this.gridster.renderer.listen(this.gridster.el, 'scroll', this.gridScrolled);
+      // not passive: the move cancels the scroll the touch would start
+      this.touchmove = this.gridster.renderer.listen(this.gridster.el, 'touchmove', this.dragMove, { passive: false });
+      // scroll events do not bubble: captured, to also follow a scroll of the page or of an ancestor (upstream #735)
+      this.gridScroll = GridsterUtils.listenToScroll(this.gridster.el, this.gridScrolled);
     });
     this.mouseup = this.gridsterItem.renderer.listen('document', 'mouseup', this.dragStop);
     this.mouseleave = this.gridsterItem.renderer.listen('document', 'mouseleave', this.dragStop);
     this.cancelOnBlur = this.gridsterItem.renderer.listen('window', 'blur', this.dragStop);
     this.touchend = this.gridsterItem.renderer.listen('document', 'touchend', this.dragStop);
     this.touchcancel = this.gridsterItem.renderer.listen('document', 'touchcancel', this.dragStop);
+    // the browser would start dragging selected text or an image and stop sending mouse events (upstream #421)
+    this.nativeDrag = this.gridsterItem.renderer.listen('document', 'dragstart', (event: Event) => event.preventDefault());
 
     this.gridsterItem.renderer.addClass(this.gridsterItem.el, 'gridster-item-resizing');
     this.gridsterItem.isResizing.set(true);
@@ -250,10 +259,9 @@ export class GridsterResizable {
 
   // RTL positions grow to the left, where scrollLeft goes negative: the horizontal scroll is mirrored like the pointer
   private updateScrollOffsets(): void {
-    const el = this.gridster.el;
-    const scrollLeft = this.gridster.$options().dirType === DirTypes.RTL ? -el.scrollLeft : el.scrollLeft;
-    this.offsetLeft = scrollLeft - el.offsetLeft;
-    this.offsetTop = el.scrollTop - el.offsetTop;
+    const offsets = GridsterUtils.pointerOffsets(this.gridster);
+    this.offsetLeft = offsets.left;
+    this.offsetTop = offsets.top;
   }
 
   private resizeToPointer(directionFunction: (event: Pick<MouseEvent, 'clientX' | 'clientY'>) => void): void {
@@ -310,7 +318,17 @@ export class GridsterResizable {
     this.touchend?.();
     this.touchcancel?.();
     this.gridScroll?.();
-    this.mousemove = this.mouseup = this.mouseleave = this.cancelOnBlur = this.touchmove = this.touchend = this.touchcancel = this.gridScroll = null!;
+    this.nativeDrag?.();
+    this.mousemove =
+      this.mouseup =
+      this.mouseleave =
+      this.cancelOnBlur =
+      this.touchmove =
+      this.touchend =
+      this.touchcancel =
+      this.gridScroll =
+      this.nativeDrag =
+        null!;
   }
 
   cancelResize = (): void => {
@@ -616,9 +634,28 @@ export class GridsterResizable {
   }
 
   toggle(): void {
-    this.resizeEnabled.set(this.gridsterItem.canBeResized());
+    const enabled = this.gridsterItem.canBeResized();
+    this.resizeEnabled.set(enabled);
+    if (enabled && !this.handleTouchStart) {
+      // not passive: a resize without delayStart starts on the touch and cancels the scroll it would start
+      // in Angular's zone, as the template bindings of the handles: toggle can run outside it, on a resize
+      this.handleTouchStart = this.zone.run(() =>
+        this.gridsterItem.renderer.listen(this.gridsterItem.el, 'touchstart', this.onHandleTouchStart, { passive: false })
+      );
+    } else if (!enabled && this.handleTouchStart) {
+      this.handleTouchStart();
+      this.handleTouchStart = null;
+    }
     this.resizableHandles.set(this.gridsterItem.getResizableHandles());
   }
+
+  private onHandleTouchStart = (e: TouchEvent): void => {
+    const target = e.target as Element;
+    // this item's own handles: a touch on a handle of an item in a grid nested inside it bubbles here too
+    if (target.classList?.contains('gridster-item-resizable-handler') && target.parentElement === this.gridsterItem.el) {
+      this.dragStartDelay(e);
+    }
+  };
 
   dragStartDelay(e: MouseEvent | TouchEvent): void {
     GridsterUtils.checkTouchEvent(e);
@@ -633,27 +670,31 @@ export class GridsterResizable {
       cancelDrag();
     }, this.gridster.$options().resizable.delayStart);
 
-    const { cancelMouse, cancelMouseLeave, cancelOnBlur, cancelTouchMove, cancelTouchEnd, cancelTouchCancel } = this.zone.runOutsideAngular(() => {
-      // Note: all of these events are being added within the `<root>` zone since they all
-      // don't do any view updates and don't require Angular running change detection.
-      // All event listeners call `cancelDrag` once the event is dispatched, the `cancelDrag`
-      // is responsible only for removing event listeners.
+    const { cancelMouse, cancelMouseLeave, cancelOnBlur, cancelTouchMove, cancelTouchEnd, cancelTouchCancel, cancelNativeDrag } =
+      this.zone.runOutsideAngular(() => {
+        // Note: all of these events are being added within the `<root>` zone since they all
+        // don't do any view updates and don't require Angular running change detection.
+        // All event listeners call `cancelDrag` once the event is dispatched, the `cancelDrag`
+        // is responsible only for removing event listeners.
 
-      const cancelMouse = this.gridsterItem.renderer.listen('document', 'mouseup', cancelDrag);
-      const cancelMouseLeave = this.gridsterItem.renderer.listen('document', 'mouseleave', cancelDrag);
-      const cancelOnBlur = this.gridsterItem.renderer.listen('window', 'blur', cancelDrag);
-      const cancelTouchMove = this.gridsterItem.renderer.listen('document', 'touchmove', cancelMove);
-      const cancelTouchEnd = this.gridsterItem.renderer.listen('document', 'touchend', cancelDrag);
-      const cancelTouchCancel = this.gridsterItem.renderer.listen('document', 'touchcancel', cancelDrag);
-      return {
-        cancelMouse,
-        cancelMouseLeave,
-        cancelOnBlur,
-        cancelTouchMove,
-        cancelTouchEnd,
-        cancelTouchCancel
-      };
-    });
+        const cancelMouse = this.gridsterItem.renderer.listen('document', 'mouseup', cancelDrag);
+        const cancelMouseLeave = this.gridsterItem.renderer.listen('document', 'mouseleave', cancelDrag);
+        const cancelOnBlur = this.gridsterItem.renderer.listen('window', 'blur', cancelDrag);
+        const cancelTouchMove = this.gridsterItem.renderer.listen('document', 'touchmove', cancelMove, { passive: true });
+        const cancelTouchEnd = this.gridsterItem.renderer.listen('document', 'touchend', cancelDrag);
+        const cancelTouchCancel = this.gridsterItem.renderer.listen('document', 'touchcancel', cancelDrag);
+        // a browser drag of selected text sends no mouseup: a resize started then could never end (upstream #421)
+        const cancelNativeDrag = this.gridsterItem.renderer.listen('document', 'dragstart', cancelDrag);
+        return {
+          cancelMouse,
+          cancelMouseLeave,
+          cancelOnBlur,
+          cancelTouchMove,
+          cancelTouchEnd,
+          cancelTouchCancel,
+          cancelNativeDrag
+        };
+      });
 
     function cancelMove(eventMove: MouseEvent): void {
       GridsterUtils.checkTouchEvent(eventMove);
@@ -670,6 +711,7 @@ export class GridsterResizable {
       cancelTouchMove();
       cancelTouchEnd();
       cancelTouchCancel();
+      cancelNativeDrag();
     }
   }
 

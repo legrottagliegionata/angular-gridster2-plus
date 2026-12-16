@@ -1,4 +1,5 @@
 import { Gridster } from './gridster';
+import { DirTypes } from './gridsterConfig';
 
 export class GridsterUtils {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -99,5 +100,38 @@ export class GridsterUtils {
     } else {
       return 1;
     }
+  }
+
+  /**
+   * Calls back when the grid, one of its ancestors or the page scrolls. Scroll events do not bubble: the
+   * listener captures them on the document (upstream #735).
+   */
+  static listenToScroll(el: Element, callback: () => void): () => void {
+    const listener = (e: Event): void => {
+      const target = e.target;
+      if (target === document || target === window || (target instanceof Node && target.contains(el))) {
+        callback();
+      }
+    };
+    document.addEventListener('scroll', listener, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', listener, { capture: true });
+  }
+
+  /**
+   * The scroll position of the grid and its position on screen, in the grid's own pixels, as the offsets
+   * drag and resize add to the pointer. RTL positions grow to the left, where scrollLeft goes negative: the
+   * horizontal scroll and the screen position are mirrored like the pointer. The screen position follows a
+   * scroll of the page or of an ancestor.
+   */
+  static pointerOffsets(gridster: Gridster): { left: number; top: number } {
+    const el = gridster.el;
+    const $options = gridster.$options();
+    const scale = $options.scale || 1;
+    const rect = el.getBoundingClientRect();
+    const rtl = $options.dirType === DirTypes.RTL;
+    return {
+      left: rtl ? -el.scrollLeft + rect.right / scale : el.scrollLeft - rect.left / scale,
+      top: el.scrollTop - rect.top / scale
+    };
   }
 }

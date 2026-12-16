@@ -12,6 +12,7 @@ export const GridsterConfigService: GridsterConfig = {
   fixedRowHeight: 250, // fixed row height for gridType: 'fixed'
   keepFixedHeightInMobile: false, // keep the height from fixed gridType in mobile layout
   keepFixedWidthInMobile: false, // keep the width from fixed gridType in mobile layout
+  keepOrderInMobile: true, // stack the items in mobile layout row by row, as they are in the grid; false keeps the order of the items in the DOM
   setGridSize: false, // sets grid size depending on content
   compactType: CompactType.None, // compact items: 'none' | 'compactUp' | 'compactLeft' | 'compactUp&Left' | 'compactLeft&Up'
   mobileBreakpoint: 640, // if the screen is not wider that this, remove the grid layout and stack the items
@@ -44,7 +45,7 @@ export const GridsterConfigService: GridsterConfig = {
   useTransformPositioning: true, // toggle between transform or top/left positioning of items
   scrollSensitivity: 10, // margin of the dashboard where to start scrolling
   scrollSpeed: 20, // how much to scroll each mouse move when in the scrollSensitivity zone
-  initCallback: undefined, // callback to call after grid has initialized. Arguments: gridsterComponent
+  initCallback: undefined, // callback to call when the grid is initialized, before its first layout: cell sizes are not known yet. Arguments: gridsterComponent, gridsterApi
   destroyCallback: undefined, // callback to call after grid has destroyed. Arguments: gridsterComponent
   gridSizeChangedCallback: undefined, // callback to call after grid has changed size. Arguments: gridsterComponent
   itemChangeCallback: undefined, // callback to call for each item when is changes x, y, rows, cols.
@@ -70,7 +71,7 @@ export const GridsterConfigService: GridsterConfig = {
   emptyCellDragMaxCols: 50, // limit empty cell drag max cols
   emptyCellDragMaxRows: 50, // limit empty cell drag max rows
   // Arguments: event, gridsterItem{x, y, rows: defaultItemRows, cols: defaultItemCols}
-  ignoreMarginInRow: false, // ignore the gap between rows for items which span multiple rows (see #162, #224)
+  ignoreMarginInRow: false, // fixedRowHeight and fixedColWidth are the whole cell, gap included: an item is rows * fixedRowHeight - margin high (see #162, #224, #977)
   draggable: {
     delayStart: 0, // milliseconds to delay the start of drag, useful for touch interaction
     enabled: false, // enable/disable draggable items

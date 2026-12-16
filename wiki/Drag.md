@@ -79,7 +79,7 @@ Scrolling the grid yourself during a drag or a resize, with the wheel or a track
 
 ## Boundary control
 
-`enableBoundaryControl: true` keeps dragged and resized items inside the grid edges.
+`enableBoundaryControl: true` keeps dragged and resized items inside the grid edges. A dragged item stays inside the visible grid, within the outer margins, on an axis that does not auto-scroll; on an axis that auto-scrolls it can go up to `maxCols`/`maxRows`, so it can still scroll and extend the grid.
 
 ## Dropping over another item
 

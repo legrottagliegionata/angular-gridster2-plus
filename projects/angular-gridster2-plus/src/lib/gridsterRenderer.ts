@@ -23,6 +23,9 @@ export class GridsterRenderer {
    */
   private lastScrollSpacerStyle: (CommonGridCachedStyle & { rtl: boolean }) | null = null;
 
+  /** the items keepOrderInMobile gave an order */
+  private orderedItems = new WeakSet<Element>();
+
   constructor(private gridster: Gridster) {}
 
   updateItem(el: Element, item: GridsterItemConfig, renderer: Renderer2): void {
@@ -30,7 +33,12 @@ export class GridsterRenderer {
     if (this.gridster.mobile) {
       this.clearCellPosition(renderer, el);
       if ($options.keepFixedHeightInMobile) {
-        renderer.setStyle(el, 'height', (item.rows - 1) * $options.margin + item.rows * $options.fixedRowHeight + 'px');
+        // the same height as on desktop, where ignoreMarginInRow makes fixedRowHeight include the gap in the grid types with a fixed row height
+        const rowIncludesGap = $options.ignoreMarginInRow && ($options.gridType === GridType.Fixed || $options.gridType === GridType.VerticalFixed);
+        const height = rowIncludesGap
+          ? item.rows * $options.fixedRowHeight - $options.margin
+          : (item.rows - 1) * $options.margin + item.rows * $options.fixedRowHeight;
+        renderer.setStyle(el, 'height', height + 'px');
       } else {
         renderer.setStyle(el, 'height', (item.rows * this.gridster.curWidth) / item.cols + 'px');
       }
@@ -40,7 +48,17 @@ export class GridsterRenderer {
         renderer.setStyle(el, 'width', '');
       }
 
-      renderer.setStyle(el, 'order', item.y * this.gridster.columns + item.x);
+      // row by row, as in the grid (upstream #924): gridster is a flex column in the mobile layout
+      if ($options.keepOrderInMobile) {
+        // from 1: other content inside gridster keeps order 0, before the items. maxCols does not change
+        // with the layout, so items rendered at different times compare; capped, as it can be unbounded
+        // and order is an integer
+        const rowStep = Math.min($options.maxCols, 10000);
+        renderer.setStyle(el, 'order', String(1 + item.y * rowStep + item.x));
+        this.orderedItems.add(el);
+      } else {
+        this.clearOrder(el, renderer);
+      }
       renderer.setStyle(el, 'margin-bottom', $options.margin + 'px');
     } else {
       const x = Math.round(this.gridster.curColWidth * item.x);
@@ -52,8 +70,15 @@ export class GridsterRenderer {
       renderer.setStyle(el, 'width', width + 'px');
       renderer.setStyle(el, 'height', height + 'px');
       // the outer margins come from the scroll spacer: browsers ignore the margins of absolutely positioned items when scrolling
-      renderer.setStyle(el, 'order', null);
+      this.clearOrder(el, renderer);
       renderer.setStyle(el, 'margin-bottom', null);
+    }
+  }
+
+  /** removes the order keepOrderInMobile gave an item, and only that: an app can set its own */
+  private clearOrder(el: Element, renderer: Renderer2): void {
+    if (this.orderedItems.delete(el)) {
+      renderer.setStyle(el, 'order', '');
     }
   }
 
@@ -188,18 +213,16 @@ export class GridsterRenderer {
     return style;
   }
 
-  getLeftPosition(d: number): { left: string } | { transform: string } {
+  getLeftPosition(d: number): { left: string } | { right: string } | { transform: string } {
     const $options = this.gridster.$options();
-    const dPosition = $options.dirType === DirTypes.RTL ? -d : d;
+    const isRTL = $options.dirType === DirTypes.RTL;
     if ($options.useTransformPositioning) {
       return {
-        transform: 'translateX(' + dPosition + 'px)'
-      };
-    } else {
-      return {
-        left: this.getLeftMargin() + dPosition + 'px'
+        transform: 'translateX(' + (isRTL ? -d : d) + 'px)'
       };
     }
+    // in RTL the first column is on the right: measure from the right edge, past the right outer margin
+    return isRTL ? { right: this.getRightMargin() + d + 'px' } : { left: this.getLeftMargin() + d + 'px' };
   }
 
   getTopPosition(d: number): { top: string } | { transform: string } {
@@ -220,17 +243,21 @@ export class GridsterRenderer {
     } else {
       renderer.setStyle(el, 'top', '');
       renderer.setStyle(el, 'left', '');
+      renderer.setStyle(el, 'right', '');
     }
   }
 
   setCellPosition(renderer: Renderer2, el: Element, x: number, y: number): void {
     const $options = this.gridster.$options();
-    const xPosition = $options.dirType === DirTypes.RTL ? -x : x;
+    const isRTL = $options.dirType === DirTypes.RTL;
     if ($options.useTransformPositioning) {
-      const transform = 'translate3d(' + xPosition + 'px, ' + y + 'px, 0)';
+      const transform = 'translate3d(' + (isRTL ? -x : x) + 'px, ' + y + 'px, 0)';
       renderer.setStyle(el, 'transform', transform);
     } else {
-      renderer.setStyle(el, 'left', this.getLeftMargin() + xPosition + 'px');
+      // in RTL the first column is on the right: measure from the right edge, past the right outer margin,
+      // and clear the other side (upstream 1394e8f)
+      renderer.setStyle(el, isRTL ? 'right' : 'left', (isRTL ? this.getRightMargin() : this.getLeftMargin()) + x + 'px');
+      renderer.setStyle(el, isRTL ? 'left' : 'right', '');
       renderer.setStyle(el, 'top', this.getTopMargin() + y + 'px');
     }
   }

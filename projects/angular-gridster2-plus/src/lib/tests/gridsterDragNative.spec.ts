@@ -52,16 +52,49 @@ describe('drag interrupted by the browser', () => {
   });
 
   // upstream #421: dragging an item with selected text starts a native drag, the mouseup never arrives
-  // and the item keeps following the pointer
-  it('stops the drag when the browser starts a native drag', async () => {
+  // and the item keeps following the pointer. The browser drag is prevented while the item is dragged, so the
+  // drag goes on (Firefox fires the native dragstart only after the pointer moved) and the mouseup still arrives
+  it('prevents the native drag of selected text while an item is dragged', async () => {
     const { gridster, item } = await startDrag();
 
     expect(gridster.dragInProgress).toBe(true);
 
-    item.el.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    const nativeDrag = new Event('dragstart', { bubbles: true, cancelable: true });
+    item.el.dispatchEvent(nativeDrag);
 
+    expect(nativeDrag.defaultPrevented).toBe(true);
+    expect(gridster.dragInProgress).toBe(true);
+
+    item.drag.dragStop(new MouseEvent('mouseup'));
     expect(gridster.dragInProgress).toBe(false);
-    expect(item.isMoving()).toBe(false);
+
+    const later = new Event('dragstart', { bubbles: true, cancelable: true });
+    item.el.dispatchEvent(later);
+    expect(later.defaultPrevented).toBe(false);
+  });
+
+  it('drops a delayed drag start when the browser starts a native drag', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(DragHost);
+      fixture.componentInstance.options = { ...fixture.componentInstance.options, draggable: { enabled: true, delayStart: 300 } };
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const gridster = fixture.debugElement.query(By.directive(Gridster)).componentInstance as Gridster;
+      gridster.calculateLayout();
+      const item = gridster.grid[0];
+
+      const press = new MouseEvent('mousedown', { clientX: 50, clientY: 50 });
+      Object.defineProperties(press, { target: { value: item.el }, currentTarget: { value: item.el } });
+      item.drag.dragStartDelay(press);
+      document.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+      vi.advanceTimersByTime(400);
+
+      expect(gridster.dragInProgress).toBe(false);
+      expect(item.isMoving()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // the same case logged "Cannot read property 'x' of undefined" from the empty path

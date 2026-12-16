@@ -36,8 +36,20 @@ export class GridsterPush {
     fromSouth: [this.tryNorth, this.tryEast, this.tryWest]
   };
   private iteration = 0;
+  // the items whose push is in progress, from the dragged item down the chain (upstream #1046)
+  private readonly activePushes = new Set<GridsterItem>();
 
-  constructor(private gridsterItem: GridsterItem) {
+  /** where the moved item was before this move */
+  private previous?: { x: number; y: number };
+
+  /**
+   * @param allowPushBack whether an item the moved item lands on can take the place the moved item
+   * has just left: true for a drag; a resize leaves no place behind
+   */
+  constructor(
+    private gridsterItem: GridsterItem,
+    private readonly allowPushBack = false
+  ) {
     this.gridster = gridsterItem.gridster;
   }
 
@@ -45,8 +57,13 @@ export class GridsterPush {
     this.gridster = this.gridsterItem = null!;
   }
 
-  pushItems(direction: string, disable?: boolean): boolean {
+  /**
+   * @param previous where the moved item was before this move: an item it lands on can take those cells
+   *   when it cannot be pushed further (with allowPushBack)
+   */
+  pushItems(direction: string, disable?: boolean, previous?: { x: number; y: number }): boolean {
     if (this.gridster.$options().pushItems && !disable) {
+      this.previous = previous;
       this.pushedItemsOrder = [];
       this.iteration = 0;
       const pushed = this.push(this.gridsterItem, direction);
@@ -123,17 +140,13 @@ export class GridsterPush {
     // move first the conflicts farthest along the first direction tried, then along its fallback:
     // each item is out of the way before the next one lands there, so they keep their order (upstream #818)
     conflicts.sort(PUSH_ORDER[direction]);
-    let i = 0;
-    let itemCollision: GridsterItem;
     let makePush = true;
-    const pushedItems: GridsterItem[] = [];
-    for (; i < conflicts.length; i++) {
-      itemCollision = conflicts[i];
-      if (itemCollision === this.gridsterItem) {
-        makePush = false;
-        break;
-      }
-      if (!itemCollision.canBeDragged()) {
+    // each conflict records its own pushes before it is recorded itself: a failure rolls back all of them
+    const start = this.pushedItemsOrder.length;
+    this.activePushes.add(gridsterItem);
+    for (const itemCollision of conflicts) {
+      // the dragged item and the items of its push chain already occupy their target cells (upstream #1046)
+      if (itemCollision === this.gridsterItem || this.activePushes.has(itemCollision) || !itemCollision.canBeDragged()) {
         makePush = false;
         break;
       }
@@ -143,34 +156,67 @@ export class GridsterPush {
         makePush = false;
         break;
       }
-      let pushed = false;
-      for (const tryPush of this.tryPattern[direction]) {
-        if (tryPush.call(this, itemCollision, gridsterItem)) {
-          this.pushedItemsOrder.push(itemCollision);
-          pushedItems.push(itemCollision);
-          pushed = true;
-          break;
-        }
-      }
-      if (!pushed) {
+      if (
+        !this.tryPattern[direction].some(tryPush => tryPush.call(this, itemCollision, gridsterItem)) &&
+        // an item the dragged item moves onto can take the place the dragged item has just left. Only
+        // these: further along the chain, pushing back reorders items the drag never reached (upstream #941)
+        !(this.allowPushBack && gridsterItem === this.gridsterItem && this.tryBack(itemCollision, gridsterItem, direction))
+      ) {
         makePush = false;
         break;
       }
+      this.pushedItemsOrder.push(itemCollision);
     }
+    this.activePushes.delete(gridsterItem);
     if (!makePush) {
-      i = this.pushedItemsOrder.lastIndexOf(pushedItems[0]);
-      if (i > -1) {
-        let j = this.pushedItemsOrder.length - 1;
-        for (; j >= i; j--) {
-          itemCollision = this.pushedItemsOrder[j];
-          this.pushedItemsOrder.pop();
-          this.removeFromTempPushed(itemCollision);
-          this.removeFromPushedItem(itemCollision);
-        }
+      while (this.pushedItemsOrder.length > start) {
+        const itemCollision = this.pushedItemsOrder.pop()!;
+        this.removeFromTempPushed(itemCollision);
+        this.removeFromPushedItem(itemCollision);
       }
     }
     this.iteration++;
     return makePush;
+  }
+
+  /**
+   * Moves an item the dragged item landed on to the other side of it, toward where the dragged item came
+   * from, if those cells are free: it never pushes further, so items the drag did not reach keep their place
+   */
+  private tryBack(gridsterItemCollide: GridsterItem, gridsterItem: GridsterItem, direction: string): boolean {
+    const $options = this.gridster.$options();
+    const $item = gridsterItemCollide.$item();
+    const moving = gridsterItem.$item();
+    const allowed: Record<string, boolean> = {
+      fromNorth: $options.pushDirections.north,
+      fromSouth: $options.pushDirections.south,
+      fromEast: $options.pushDirections.east,
+      fromWest: $options.pushDirections.west
+    };
+    if (!allowed[direction]) {
+      return false;
+    }
+    this.addToTempPushed(gridsterItemCollide);
+    if (direction === this.fromNorth) {
+      $item.y = moving.y - $item.rows;
+    } else if (direction === this.fromSouth) {
+      $item.y = moving.y + moving.rows;
+    } else if (direction === this.fromWest) {
+      $item.x = moving.x - $item.cols;
+    } else {
+      $item.x = moving.x + moving.cols;
+    }
+    // only into the cells the moved item has just left
+    const left = this.previous;
+    const intoLeftCells =
+      !!left && $item.x < left.x + moving.cols && $item.x + $item.cols > left.x && $item.y < left.y + moving.rows && $item.y + $item.rows > left.y;
+    if (intoLeftCells && !this.gridster.checkGridCollision($item) && !this.gridster.findItemWithItem($item)) {
+      gridsterItemCollide.setSize();
+      this.addToPushed(gridsterItemCollide);
+      return true;
+    }
+    this.removeFromTempPushed(gridsterItemCollide);
+    return false;
   }
 
   private trySouth(gridsterItemCollide: GridsterItem, gridsterItem: GridsterItem): boolean {
@@ -291,9 +337,9 @@ export class GridsterPush {
     const i = this.pushedItems.indexOf(gridsterItem);
     if (i > -1) {
       this.pushedItemsPath[i].pop();
-      if (!this.pushedItemsPath[i].length) {
-        this.pushedItems.splice(i, 1);
-        this.pushedItemsPath.splice(i, 1);
+      // the path starts with the committed position: with only that left, the item is not pushed anymore
+      if (this.pushedItemsPath[i].length < 2) {
+        this.removeFromPushed(i);
       }
     }
   }

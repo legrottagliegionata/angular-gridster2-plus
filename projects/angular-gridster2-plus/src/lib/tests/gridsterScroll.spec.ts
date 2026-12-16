@@ -179,6 +179,26 @@ describe('gridsterScroll', () => {
       expect(gridster.el.scrollLeft).toBe(-scrollSpeed);
     });
 
+    // scrollLeft is negative in RTL: the scroll back toward the start was gated on scrollLeft > 0 and never ran
+    it('should scroll back towards the start when the pointer is near the right edge of a scrolled grid', () => {
+      const gridster = createGridster({ dirType: DirTypes.RTL, scrollLeft: -100 });
+
+      scroll(gridster as never, mouseEvent({ clientX: 495 }), lastMouse(), vi.fn());
+      runScrollFrame();
+
+      expect(gridster.el.scrollLeft).toBe(-100 + scrollSpeed);
+    });
+
+    it('should stop at the far end of an RTL grid', () => {
+      // 100 columns of 50px and a margin, less the 500px of the grid: 4510px can be scrolled
+      const gridster = createGridster({ dirType: DirTypes.RTL, scrollLeft: -4505 });
+
+      scroll(gridster as never, mouseEvent({ clientX: 5 }), lastMouse(), vi.fn());
+      runScrollFrame();
+
+      expect(gridster.el.scrollLeft).toBe(-4505);
+    });
+
     it('should not scroll towards the end when the pointer is near the right edge', () => {
       const gridster = createGridster({ dirType: DirTypes.RTL });
 

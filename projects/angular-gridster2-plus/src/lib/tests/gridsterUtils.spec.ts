@@ -153,3 +153,50 @@ describe('check compare items', () => {
     expect(1).toBe(GridsterUtils.compareItems(firstItem, secondItem));
   });
 });
+
+// upstream #735: scrolling the page or an ancestor during a drag left the item behind the pointer
+describe('scroll of the grid, its ancestors and the page', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('calls back for the grid, an ancestor and the page, not for other elements', () => {
+    const ancestor = document.createElement('div');
+    const el = document.createElement('div');
+    const other = document.createElement('div');
+    ancestor.appendChild(el);
+    document.body.append(ancestor, other);
+    const callback = vi.fn();
+    const stop = GridsterUtils.listenToScroll(el, callback);
+
+    el.dispatchEvent(new Event('scroll'));
+    ancestor.dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll'));
+    other.dispatchEvent(new Event('scroll'));
+    expect(callback).toHaveBeenCalledTimes(3);
+
+    stop();
+    el.dispatchEvent(new Event('scroll'));
+    expect(callback).toHaveBeenCalledTimes(3);
+  });
+
+  it('counts the screen position of the grid in the pointer offsets', () => {
+    let rect = { left: 100, top: 200, right: 700 };
+    const el = { scrollLeft: 0, scrollTop: 50, getBoundingClientRect: () => rect };
+    const gridster = { el, $options: signal({ dirType: 'ltr', scale: 1 }) };
+    const before = GridsterUtils.pointerOffsets(gridster as never);
+
+    // the page scrolls 30px down and 20px right: the grid moves up and left on screen
+    rect = { left: 80, top: 170, right: 680 };
+    const after = GridsterUtils.pointerOffsets(gridster as never);
+
+    expect([after.left - before.left, after.top - before.top]).toEqual([20, 30]);
+
+    // in RTL positions grow to the left: the same move takes the pointer 20px closer to the start
+    gridster.$options.set({ dirType: 'rtl', scale: 1 });
+    rect = { left: 100, top: 200, right: 700 };
+    const rtlBefore = GridsterUtils.pointerOffsets(gridster as never);
+    rect = { left: 80, top: 170, right: 680 };
+    expect(GridsterUtils.pointerOffsets(gridster as never).left - rtlBefore.left).toBe(-20);
+  });
+});

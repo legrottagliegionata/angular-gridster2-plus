@@ -112,7 +112,8 @@ export class GridsterResizable {
       this.mousemove = this.gridsterItem.renderer.listen('document', 'mousemove', this.dragMove);
       // not passive: the move cancels the scroll the touch would start
       this.touchmove = this.gridster.renderer.listen(this.gridster.el, 'touchmove', this.dragMove, { passive: false });
-      this.gridScroll = this.gridster.renderer.listen(this.gridster.el, 'scroll', this.gridScrolled);
+      // scroll events do not bubble: captured, to also follow a scroll of the page or of an ancestor (upstream #735)
+      this.gridScroll = GridsterUtils.listenToScroll(this.gridster.el, this.gridScrolled);
     });
     this.mouseup = this.gridsterItem.renderer.listen('document', 'mouseup', this.dragStop);
     this.mouseleave = this.gridsterItem.renderer.listen('document', 'mouseleave', this.dragStop);
@@ -255,10 +256,9 @@ export class GridsterResizable {
 
   // RTL positions grow to the left, where scrollLeft goes negative: the horizontal scroll is mirrored like the pointer
   private updateScrollOffsets(): void {
-    const el = this.gridster.el;
-    const scrollLeft = this.gridster.$options().dirType === DirTypes.RTL ? -el.scrollLeft : el.scrollLeft;
-    this.offsetLeft = scrollLeft - el.offsetLeft;
-    this.offsetTop = el.scrollTop - el.offsetTop;
+    const offsets = GridsterUtils.pointerOffsets(this.gridster);
+    this.offsetLeft = offsets.left;
+    this.offsetTop = offsets.top;
   }
 
   private resizeToPointer(directionFunction: (event: Pick<MouseEvent, 'clientX' | 'clientY'>) => void): void {

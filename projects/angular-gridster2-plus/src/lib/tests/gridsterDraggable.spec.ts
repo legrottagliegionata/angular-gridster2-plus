@@ -30,7 +30,8 @@ describe('GridsterDraggable', () => {
         offsetTop: 0,
         scrollLeft: 0,
         scrollTop: 0,
-        scrollWidth: 500
+        scrollWidth: 500,
+        getBoundingClientRect: () => ({ left: 0, top: 0, right: 500, bottom: 500 })
       },
       options: vi.fn(() => ({
         draggable: {

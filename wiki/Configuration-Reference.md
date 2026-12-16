@@ -147,12 +147,12 @@ See [Empty Cells](Empty-Cells).
 
 ## Layers
 
-| Option              | Type      | Default | Description                                 |
-| ------------------- | --------- | ------- | ------------------------------------------- |
-| `allowMultiLayer`   | `boolean` | `false` | Items on different layers can overlap       |
-| `defaultLayerIndex` | `number`  | `0`     | Layer of items without `layerIndex`         |
-| `maxLayerIndex`     | `number`  | `2`     | Highest layer                               |
-| `baseLayerIndex`    | `number`  | `1`     | Added to the layer to compute the `z-index` |
+| Option              | Type      | Default | Description                                                   |
+| ------------------- | --------- | ------- | ------------------------------------------------------------- |
+| `allowMultiLayer`   | `boolean` | `false` | Items on different layers can overlap                         |
+| `defaultLayerIndex` | `number`  | `0`     | Layer of items without `layerIndex`                           |
+| `maxLayerIndex`     | `number`  | `2`     | Highest layer                                                 |
+| `baseLayerIndex`    | `number`  | `1`     | `z-index` of the lowest layer, see [Multi-Layer](Multi-Layer) |
 
 See [Multi-Layer](Multi-Layer).
 

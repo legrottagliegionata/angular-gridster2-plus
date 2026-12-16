@@ -7,9 +7,9 @@ With `allowMultiLayer: true` items on different layers can overlap; collisions, 
 | `allowMultiLayer`   | `false` | Enable layers                           |
 | `defaultLayerIndex` | `0`     | Layer of items without `layerIndex`     |
 | `maxLayerIndex`     | `2`     | Highest layer an item can be brought to |
-| `baseLayerIndex`    | `1`     | Added to the layer to get the `z-index` |
+| `baseLayerIndex`    | `1`     | `z-index` of the lowest layer           |
 
-The `z-index` of an item is `baseLayerIndex + layerIndex`, plus one while it is dragged or resized.
+The `z-index` of an item is `baseLayerIndex + 2 * layerIndex`, plus one while it is dragged or resized: every layer takes two steps, so a moving item is drawn over the rest of its layer and still under the layer above. Before 22.2.0 it was `baseLayerIndex + layerIndex`, and a moving item could be drawn over the layer above.
 
 ```typescript
 options: GridsterConfig = { allowMultiLayer: true, maxLayerIndex: 3 };

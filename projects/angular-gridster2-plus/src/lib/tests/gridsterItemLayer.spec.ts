@@ -41,7 +41,7 @@ describe('GridsterItem layers', () => {
     itemComponent.bringToFront(1);
     await fixture.whenStable();
 
-    expect(itemElement.style.zIndex).toBe('2');
+    expect(itemElement.style.zIndex).toBe('3');
 
     itemComponent.sendToBack(1);
     await fixture.whenStable();

@@ -116,7 +116,7 @@ describe('dragging while the grid is scrolled', () => {
     expect(gridster.el.scrollTop).toBe(700);
     // the pointer is 295 + 700 px down the grid, 50 px below the top of the item
     expect(item.drag.top).toBe(945);
-    expect(item.el.style.transform).toBe('translate3d(0px, 945px, 0)');
+    expect(item.el.style.transform).toBe('translate3d(0px, 945px, 0px)');
 
     item.drag.dragStop(new MouseEvent('mouseup'));
     expect(item.item().y).toBe(9);

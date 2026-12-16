@@ -140,6 +140,40 @@ describe('Gridster container resize', () => {
     expect(onResize).not.toHaveBeenCalled();
   });
 
+  // a new cell size in the middle of a drag moved the item away from the pointer
+  it('waits for the end of a drag or resize to follow the container', async () => {
+    vi.useFakeTimers();
+    try {
+      await render({});
+      const onResize = vi.spyOn(gridster, 'onResize');
+      gridster.dragInProgress = true;
+
+      width = 500;
+      notify([], {} as ResizeObserver);
+
+      expect(onResize).not.toHaveBeenCalled();
+
+      gridster.dragInProgress = false;
+      vi.advanceTimersByTime(100);
+
+      expect(onResize).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // a fit grid collapsed to no height has no room for rows: laying it out gave the items no height
+  it('keeps the layout of a grid whose rows follow its height while it has no height', async () => {
+    Object.defineProperty(gridster.el, 'clientHeight', { configurable: true, get: () => 0 });
+    await render({ gridType: 'fit' });
+    const onResize = vi.spyOn(gridster, 'onResize');
+
+    width = 500;
+    notify([], {} as ResizeObserver);
+
+    expect(onResize).not.toHaveBeenCalled();
+  });
+
   it('follows disableWindowResize, also when it changes later', async () => {
     await render({ disableWindowResize: true });
 

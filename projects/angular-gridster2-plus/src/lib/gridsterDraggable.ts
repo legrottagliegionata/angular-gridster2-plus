@@ -110,8 +110,9 @@ export class GridsterDraggable {
     this.cancelOnBlur = this.gridsterItem.renderer.listen('window', 'blur', this.dragStop);
     this.touchend = this.gridsterItem.renderer.listen('document', 'touchend', this.dragStop);
     this.touchcancel = this.gridsterItem.renderer.listen('document', 'touchcancel', this.dragStop);
-    // a native drag (dragging selected text) swallows the mouseup: stop here or the item keeps following the pointer (upstream #421)
-    this.nativeDragStart = this.gridsterItem.renderer.listen(this.gridsterItem.el, 'dragstart', this.dragStop);
+    // the browser would start dragging selected text or an image and stop sending mouse events, so the
+    // item would keep following the pointer: prevent its own drag while the item is dragged (upstream #421)
+    this.nativeDragStart = this.gridsterItem.renderer.listen('document', 'dragstart', (event: Event) => event.preventDefault());
     this.gridsterItem.renderer.addClass(this.gridsterItem.el, 'gridster-item-moving');
     this.gridsterItem.isMoving.set(true);
     this.margin = $options.margin;
@@ -414,6 +415,9 @@ export class GridsterDraggable {
     const cancelTouchMove = this.gridsterItem.renderer.listen('document', 'touchmove', cancelMove, { passive: true });
     const cancelTouchEnd = this.gridsterItem.renderer.listen('document', 'touchend', cancelDrag);
     const cancelTouchCancel = this.gridsterItem.renderer.listen('document', 'touchcancel', cancelDrag);
+    // pressing on selected text or an image starts a browser drag, after which no mouseup is sent:
+    // an item drag started then could never be dropped (upstream #421)
+    const cancelNativeDrag = this.gridsterItem.renderer.listen('document', 'dragstart', cancelDrag);
 
     function cancelMove(eventMove: MouseEvent): void {
       GridsterUtils.checkTouchEvent(eventMove);
@@ -430,6 +434,7 @@ export class GridsterDraggable {
       cancelTouchMove();
       cancelTouchEnd();
       cancelTouchCancel();
+      cancelNativeDrag();
     }
   };
 

@@ -65,6 +65,31 @@ describe('gridsterPush service', () => {
     expect(items.map(item => item.$item().y)).toEqual([0, 1, 2, 2, 4]);
   });
 
+  // upstream #941: a drag up a full column stopped at the first neighbour; now the item it lands on takes its place
+  it('lets the item a drag lands on take the cells the dragged item has just left', () => {
+    const items = [makeItem(0, 0), makeItem(0, 1), makeItem(0, 2), makeItem(0, 3), makeItem(0, 4)];
+    attachGridster(items, verticalOnly, 1, 5);
+    const draggedItem = items[3];
+    draggedItem.$item().y = 2;
+
+    const push = new GridsterPush(draggedItem as unknown as GridsterItem, true);
+
+    expect(push.pushItems(push.fromSouth, false, { x: 0, y: 3 })).toBe(true);
+    expect(items.map(item => item.$item().y)).toEqual([0, 1, 3, 2, 4]);
+  });
+
+  it('does not push back further along the chain or without the cells just left', () => {
+    const items = [makeItem(0, 0), makeItem(0, 1), makeItem(0, 2), makeItem(0, 3), makeItem(0, 4)];
+    attachGridster(items, verticalOnly, 1, 5);
+    const draggedItem = items[3];
+    draggedItem.$item().y = 2;
+
+    const push = new GridsterPush(draggedItem as unknown as GridsterItem, true);
+
+    expect(push.pushItems(push.fromSouth)).toBe(false);
+    expect(items.map(item => item.$item().y)).toEqual([0, 1, 2, 2, 4]);
+  });
+
   it('fails a chained push that would place an item on top of the dragged item', () => {
     const draggedItem = makeItem(0, 1);
     const pushedItem = makeItem(0, 1);

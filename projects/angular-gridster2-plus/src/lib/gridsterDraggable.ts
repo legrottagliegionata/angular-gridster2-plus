@@ -130,7 +130,7 @@ export class GridsterDraggable {
     this.diffTop = e.clientY + this.offsetTop - this.margin - this.top;
     this.gridster.movingItem = this.gridsterItem.$item();
     this.gridster.previewStyle(true);
-    this.push = new GridsterPush(this.gridsterItem);
+    this.push = new GridsterPush(this.gridsterItem, true);
     this.swap = new GridsterSwap(this.gridsterItem);
     this.gridster.dragInProgress = true;
     this.gridster.updateGrid();
@@ -350,7 +350,7 @@ export class GridsterDraggable {
         direction = this.push.fromSouth;
       }
       const $options = this.gridster.$options();
-      this.push.pushItems(direction, $options.disablePushOnDrag);
+      this.push.pushItems(direction, $options.disablePushOnDrag, lastPosition);
       this.swap.swapItems();
       this.collision = this.gridster.checkCollision($item);
       if (this.collision) {

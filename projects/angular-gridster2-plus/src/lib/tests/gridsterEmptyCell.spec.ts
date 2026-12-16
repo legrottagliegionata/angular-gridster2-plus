@@ -103,6 +103,6 @@ describe('gridster empty cell drag', () => {
     expect(event.stopPropagation).toHaveBeenCalled();
     expect(gridster.movingItem).toBe(item);
     expect(gridster.previewStyle).toHaveBeenCalled();
-    expect(gridster.renderer.listen).toHaveBeenCalledTimes(4);
+    expect(gridster.renderer.listen).toHaveBeenCalledTimes(6);
   });
 });

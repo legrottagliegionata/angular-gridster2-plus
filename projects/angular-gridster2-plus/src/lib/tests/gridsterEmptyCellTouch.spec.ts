@@ -57,6 +57,6 @@ describe('GridsterEmptyCell drag start', () => {
     emptyCell.emptyCellMouseDown(pointerDown('touchstart', 0));
 
     expect(gridster.movingItem).toEqual({ x: 0, y: 0, cols: 1, rows: 1 });
-    expect(gridster.renderer.listen).toHaveBeenCalledTimes(4);
+    expect(gridster.renderer.listen).toHaveBeenCalledTimes(6);
   });
 });

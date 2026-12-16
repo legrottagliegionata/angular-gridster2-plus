@@ -14,7 +14,7 @@ When the grid is narrower than `mobileBreakpoint` (default `640` pixels), items 
 
 - the order follows the desktop layout, row by row and left to right;
 - items take the full width, or `fixedColWidth` with `keepFixedWidthInMobile: true`;
-- the height keeps the proportions of the item (`rows × width / cols`), or `rows × fixedRowHeight` plus the margins with `keepFixedHeightInMobile: true`;
+- the height keeps the proportions of the item (`rows × width / cols`), or the desktop height with `keepFixedHeightInMobile: true` (`rows × fixedRowHeight` plus the margins between the rows, or `rows × fixedRowHeight - margin` with [`ignoreMarginInRow`](Grid-Types#ignoremargininrow) in the `fixed` and `verticalFixed` grids);
 - drag and resize are disabled;
 - `<gridster>` gets the `mobile` class.
 
